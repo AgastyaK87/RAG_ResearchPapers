@@ -1,0 +1,13 @@
+fastapi
+uvicorn
+langchain
+langchain-community
+langchain-openai
+langchain-core
+langchain-huggingface
+langchain-text-splitters
+unstructured[pdf]
+faiss-cpu
+python-dotenv
+pypdf
+tf-keras

@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Truth Seeking RAG System</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .source-card {
+            transition: all 0.3s ease;
+        }
+        .source-card.highlighted {
+            background-color: #fef3c7;
+            border-color: #f59e0b;
+            transform: scale(1.02);
+        }
+        .citation {
+            color: #2563eb;
+            text-decoration: underline;
+            cursor: pointer;
+            font-weight: 600;
+        }
+        .citation:hover {
+            color: #1d4ed8;
+        }
+        .loader {
+            border: 3px solid #f3f4f6;
+            border-top: 3px solid #3b82f6;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="bg-gray-50">
+    <!-- Header -->
+    <header class="bg-gradient-to-r from-blue-600 to-blue-800 text-white shadow-lg">
+        <div class="container mx-auto px-6 py-6">
+            <h1 class="text-3xl font-bold">🔍 Truth Seeking RAG System</h1>
+            <p class="text-blue-100 mt-2">Evidence-based answers with verified sources</p>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="container mx-auto px-6 py-8">
+        <!-- Query Input -->
+        <div class="bg-white rounded-lg shadow-md p-6 mb-8">
+            <label for="queryInput" class="block text-lg font-semibold text-gray-700 mb-3">
+                Ask a Question
+            </label>
+            <div class="flex gap-3">
+                <input 
+                    type="text" 
+                    id="queryInput" 
+                    placeholder="Enter your question about world models..."
+                    class="flex-1 px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                    onkeypress="if(event.key === 'Enter') verifyQuery()"
+                />
+                <button 
+                    onclick="verifyQuery()"
+                    id="verifyBtn"
+                    class="px-8 py-3 bg-blue-600 text-white font-semibold rounded-lg hover:bg-blue-700 transition-colors shadow-md"
+                >
+                    Verify
+                </button>
+            </div>
+        </div>
+
+        <!-- Loader -->
+        <div id="loader" class="hidden flex justify-center items-center py-12">
+            <div class="loader"></div>
+        </div>
+
+        <!-- Two Column Response -->
+        <div id="responseContainer" class="hidden grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <!-- Left Column: Generated Answer -->
+            <div class="bg-white rounded-lg shadow-md p-6">
+                <h2 class="text-xl font-bold text-gray-800 mb-4 flex items-center">
+                    <svg class="w-6 h-6 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                    </svg>
+                    Generated Answer
+                </h2>
+                <div id="answerText" class="text-gray-700 leading-relaxed whitespace-pre-wrap"></div>
+            </div>
+
+            <!-- Right Column: Verified Sources -->
+            <div class="bg-white rounded-lg shadow-md p-6">
+                <h2 class="text-xl font-bold text-gray-800 mb-4 flex items-center">
+                    <svg class="w-6 h-6 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path>
+                    </svg>
+                    Verified Sources
+                </h2>
+                <div id="sourcesContainer" class="space-y-4 overflow-y-auto max-h-[600px]"></div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        const API_URL = 'http://localhost:8000';
+
+        async function verifyQuery() {
+            const query = document.getElementById('queryInput').value.trim();
+            
+            if (!query) {
+                alert('Please enter a question');
+                return;
+            }
+
+            // Show loader
+            document.getElementById('loader').classList.remove('hidden');
+            document.getElementById('responseContainer').classList.add('hidden');
+            document.getElementById('verifyBtn').disabled = true;
+
+            try {
+                const response = await fetch(`${API_URL}/query`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ query: query })
+                });
+
+                if (!response.ok) {
+                    throw new Error('Failed to get response from API');
+                }
+
+                const data = await response.json();
+                displayResults(data);
+
+            } catch (error) {
+                console.error('Error:', error);
+                alert('Error: ' + error.message);
+            } finally {
+                document.getElementById('loader').classList.add('hidden');
+                document.getElementById('verifyBtn').disabled = false;
+            }
+        }
+
+        function displayResults(data) {
+            // Show response container
+            document.getElementById('responseContainer').classList.remove('hidden');
+
+            // Parse and display answer with clickable citations
+            const answerWithCitations = parseCitations(data.answer, data.sources);
+            document.getElementById('answerText').innerHTML = answerWithCitations;
+
+            // Display source cards
+            displaySources(data.sources);
+        }
+
+        function parseCitations(text, sources) {
+            // Find all citation patterns like [Source Title, Page X] or [Title, Page X]
+            const citationRegex = /\[([^\]]+,\s*[Pp]age\s*\d+[^\]]*)\]/g;
+            
+            let result = text;
+            let match;
+            let citationIndex = 1;
+
+            // Replace citations with clickable links
+            result = result.replace(citationRegex, (fullMatch, citationText) => {
+                // Try to match this citation to a source
+                const sourceMatch = findMatchingSource(citationText, sources);
+                
+                if (sourceMatch) {
+                    return `<span class="citation" onclick="highlightSource(${sourceMatch.id})" data-source-id="${sourceMatch.id}">${fullMatch}</span>`;
+                }
+                
+                return `<span class="citation">${fullMatch}</span>`;
+            });
+
+            return result;
+        }
+
+        function findMatchingSource(citationText, sources) {
+            // Extract potential title and page from citation
+            const lowerCitation = citationText.toLowerCase();
+            
+            for (const source of sources) {
+                const sourceTitle = source.title.toLowerCase();
+                const sourcePage = source.page.toString();
+                
+                // Check if citation contains both title and page
+                if (lowerCitation.includes(sourceTitle) && lowerCitation.includes(sourcePage)) {
+                    return source;
+                }
+            }
+            
+            return null;
+        }
+
+        function displaySources(sources) {
+            const container = document.getElementById('sourcesContainer');
+            container.innerHTML = '';
+
+            sources.forEach(source => {
+                const card = document.createElement('div');
+                card.id = `source-${source.id}`;
+                card.className = 'source-card border-2 border-gray-200 rounded-lg p-4 hover:border-blue-400';
+                
+                card.innerHTML = `
+                    <div class="flex items-start justify-between mb-2">
+                        <h3 class="font-bold text-gray-800">Source ${source.id}</h3>
+                        <span class="text-sm text-gray-500">Page ${source.page}</span>
+                    </div>
+                    <p class="text-sm font-semibold text-blue-600 mb-2">${source.title}</p>
+                    <p class="text-sm text-gray-600 leading-relaxed">${source.content}</p>
+                `;
+                
+                container.appendChild(card);
+            });
+        }
+
+        function highlightSource(sourceId) {
+            // Remove previous highlights
+            document.querySelectorAll('.source-card').forEach(card => {
+                card.classList.remove('highlighted');
+            });
+
+            // Highlight and scroll to the clicked source
+            const sourceCard = document.getElementById(`source-${sourceId}`);
+            if (sourceCard) {
+                sourceCard.classList.add('highlighted');
+                sourceCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+                // Remove highlight after 3 seconds
+                setTimeout(() => {
+                    sourceCard.classList.remove('highlighted');
+                }, 3000);
+            }
+        }
+    </script>
+</body>
+</html>

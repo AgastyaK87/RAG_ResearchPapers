@@ -1,0 +1,17 @@
+# Python virtual environment folder
+# This is large, OS-specific, and can be recreated from requirements.txt
+venv/
+
+# Environment variables file
+# CRITICAL: This file contains secret API keys.
+.env
+
+# Python bytecode and cache folders
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# IDE and editor-specific folders
+.vscode/
+.idea/
